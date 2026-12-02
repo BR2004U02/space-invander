@@ -58,7 +58,7 @@ Le projet est réparti en cinq dossiers aux responsabilités distinctes.
 
 ## 3. Justification des choix
 
-**Des classes choisies pour faciliter les implémentations.** Chaque élément du jeu est une classe qui regroupe ses caractéristiques et son affichage : pour modifier ou ajouter un élément, on sait quelle classe ouvrir, et tout ce qui le concerne s'y trouve. Ce regroupement est un choix assumé : séparer strictement l'affichage de chaque objet aurait doublé le nombre de classes sans rien apporter à un jeu de cette taille. Trois classes servent de points d'extension — `Entite` pour tout ce qui s'affiche, `Extra` pour tout ennemi, `Weapon` pour toute arme — et un nouvel élément s'obtient par héritage, en ne redéfinissant que ce qui le distingue. La seconde arme du joueur en est la preuve : `WeaponShuriken` tient en six lignes et ne redéfinit qu'une méthode.
+**Des classes choisies pour faciliter les implémentations.** Chaque élément du jeu est une classe qui regroupe ses caractéristiques et son affichage : pour modifier ou ajouter un élément, on sait quelle classe ouvrir, et tout ce qui le concerne s'y trouve. Ce regroupement est un choix assumé : séparer strictement l'affichage de chaque objet aurait doublé le nombre de classes sans rien apporter à un jeu de cette taille. Deux mécanismes servent de points d'extension : l'héritage depuis `Entite` pour tout ce qui s'affiche, et des dictionnaires de caractéristiques — `ARMES` pour les armes, `TYPES_ENNEMIS` pour les ennemis — pour tout ce qui ne varie que par des valeurs. La seconde arme du joueur en est la preuve : elle tient en une entrée du dictionnaire `ARMES`.
 
 **Une arborescence organisée de manière claire.** Le nom du dossier donne le rôle, le nom du fichier donne l'objet :
 
@@ -77,20 +77,21 @@ Chaque modification a ainsi une adresse évidente : régler une vitesse se fait 
 
 **`Entite` comme racine de tout ce qui s'affiche.** Le vaisseau, les ennemis et les projectiles partagent une position, une image, une boîte de collision et un comportement : se dessiner. Les rassembler dans une classe mère évite de réécrire le même `afficher()` dans chaque classe et garantit que tout objet possède une hitbox, condition nécessaire aux collisions.
 
-**Séparer le déplacement de l'affichage par héritage multiple.** `Player` décrit comment un vaisseau se déplace, `Ennemi` comment un ennemi patrouille et descend ; ni l'un ni l'autre ne sait s'afficher. `Avion` et `Extra` combinent chacun une logique de déplacement avec `Entite` :
+**Des données plutôt que des sous-classes pour ce qui ne varie que par des valeurs.** Une première version déclinait ennemis et armes en sous-classes (`Extra`, `EnnemiRapide`, `WeaponShuriken`…). La plupart ne changeaient qu'un nombre, voire rien, et `Extra` n'existait que pour recoller par héritage multiple un déplacement et un affichage qui ne formaient qu'un seul objet. Chaque type est désormais une ligne de dictionnaire, lue par une classe unique :
 
 ```python
-class Extra(Ennemi, Entite):
-    def __init__(self, x, y, limite_gauche, limite_droite, limite_bas, enemyImg, dh, dv):
-        Ennemi.__init__(self, x, y, 5, 1, limite_gauche, limite_droite, limite_bas, dh, dv)
-        Entite.__init__(self, x, y, enemyImg)
+TYPES_ENNEMIS = {
+    "classique": {"vitesse": 5, "tire": False},
+    "rapide":    {"vitesse": 9, "tire": False},
+    "tireur":    {"vitesse": 2, "tire": True},
+}
 ```
 
-Les deux axes varient ainsi indépendamment : un nouvel ennemi change sa façon de bouger sans toucher à son affichage.
+Le dictionnaire ne contient que des valeurs ; le comportement — déplacement, tir — reste écrit une seule fois dans la classe `Ennemi`. Il n'existe pas non plus de classe « arme » : rien de tel n'apparaît à l'écran, c'est le vaisseau qui tire. Chaque tireur garde son type d'arme, ses projectiles en vol et l'instant de son dernier tir, et la fonction `tirer()` crée les projectiles d'après la ligne correspondante de `ARMES`. Seul le joueur conserve un héritage multiple, `Avion(Player, Entite)`, qui sépare son déplacement au clavier de son affichage.
 
 **`Partie` regroupe l'état du jeu.** Plutôt que de laisser la boucle manipuler une douzaine de variables, `Partie` compose les objets du jeu — joueur, armes, ennemis, score, barre de vie, fond — et prend en charge leur mise à jour, les collisions et l'affichage. C'est la composition, et non l'héritage, qui convient ici : une partie n'*est* pas un score, elle *possède* un score.
 
-**Un gestionnaire dédié aux ennemis.** `EnnemiManager` concentre l'apparition, le déplacement et les tirs de la flotte. Sans lui, ces responsabilités seraient retombées dans `Partie`, qui serait redevenue le fourre-tout que la boucle initiale était déjà. Il permet aussi de faire dépendre la composition de la flotte du score, règle de difficulté qui n'a sa place ni dans `Partie` ni dans les classes d'ennemis.
+**Un gestionnaire dédié aux ennemis.** `EnnemiManager` concentre l'apparition, le déplacement et les tirs de la flotte. Sans lui, ces responsabilités seraient retombées dans `Partie`, qui serait redevenue le fourre-tout que la boucle initiale était déjà. Il permet aussi de faire dépendre la composition de la flotte du score, règle de difficulté qui n'a sa place ni dans `Partie` ni dans la classe `Ennemi`. Comme tous les ennemis partagent la même classe, il les met à jour, les affiche et teste leurs tirs sans jamais vérifier leur type.
 
 **Des fonctions, et non des classes, pour ce qui n'a pas d'état.** `physique.py` et `controle.py` contiennent des fonctions libres. Une collision est un calcul sans mémoire, la lecture du clavier interroge un périphérique unique : aucun des deux n'a de données à conserver entre deux appels.
 
@@ -100,53 +101,44 @@ Les deux axes varient ainsi indépendamment : un nouvel ennemi change sa façon 
 
 ## 4. Extensibilité
 
-Ajouter un élément suit toujours la même démarche : une classe qui hérite, une image, une ligne pour l'enregistrer. Le reste du programme ne change pas.
+Ajouter une arme ou un ennemi revient à écrire une ligne de dictionnaire et à charger une image ; un nouveau vaisseau s'obtient par héritage. Le reste du programme ne change pas.
 
 ### 4.1 Ajouter une arme
 
 La seconde arme du joueur, qui lance des shurikens en courbe, a été ajoutée de cette façon.
 
-1. **Le projectile**, s'il se déplace autrement qu'une balle : une classe qui hérite de `Bullet` et redéfinit `update()`. La montée reste celle de `Bullet`, seule la courbe est ajoutée.
-2. **L'arme** : une classe qui hérite de `Weapon` et redéfinit la création des projectiles.
-3. **L'image**, chargée une seule fois dans `charger_images()`.
-4. **L'enregistrement** : une entrée dans la liste des armes de `Partie`.
+1. **Les caractéristiques** : une entrée dans le dictionnaire `ARMES` de `classes/arme.py` — vitesse, délai entre deux tirs, trajectoire, visée, taille de la hitbox, et la liste des projectiles créés à chaque tir.
+2. **L'image** du projectile, chargée une seule fois dans `charger_images()`.
+3. **L'enregistrement** : une ligne dans le dictionnaire `images_tirs` de `Partie`, qui associe chaque arme du joueur à l'image de son projectile et fixe l'ordre de la rotation.
 
 ```python
-class Shuriken(Bullet):
-    def update(self, dt):
-        super().update(dt)                                   # la montée est celle de Bullet
-        distance = self.y_depart - self.y
-        self.x = self.x_depart + self.sens * SHURIKEN_AMPLITUDE * math.sin(distance / SHURIKEN_LONGUEUR)
-        self.hitbox.x = self.x
-
-class WeaponShuriken(Weapon):
-    def create_2_bullets(self, x, y):
-        for sens in (-1, 1):                                 # deux shurikens qui se croisent
-            shuriken = Shuriken(self.bullet_image, sens)
-            shuriken.fire(x + 45 - shuriken.hitbox.width // 2, y)
-            self.bullets.append(shuriken)
+"shuriken": {                                         # dans ARMES
+    "vitesse": BULLET_SPEED, "delai": SHOOT_DELAY,
+    "trajectoire": "sinus", "vise": False, "hitbox": 0, "centrer": True,
+    "tirs": [{"dx": 45, "sens": -1}, {"dx": 45, "sens": 1}],   # deux shurikens qui se croisent
+},
 ```
 
 ```python
-self.armes = [Weapon(self.bullet_images), WeaponShuriken(self.shuriken_image)]   # dans Partie
+self.images_tirs = {                                  # dans Partie
+    "double": self.bullet_images,
+    "shuriken": self.shuriken_image,
+}
 ```
 
-Le délai entre deux tirs, la suppression des projectiles sortis de l'écran, l'affichage et les collisions sont hérités de `Weapon` : rien n'a été réécrit. `Partie` parcourt la liste `armes` pour les mettre à jour, et la flèche du haut passe à l'arme suivante de cette liste. Une troisième arme entre donc dans la rotation sans autre modification.
+Le délai entre deux tirs, le déplacement, la suppression des projectiles sortis de l'écran, l'affichage et les collisions sont communs à toutes les armes : rien n'est réécrit. La flèche du haut passe à l'arme suivante de `images_tirs`, et une troisième arme entre dans la rotation sans autre modification. Seule une trajectoire inédite — un zigzag, par exemple — demande d'ajouter son calcul dans `Projectile.update()`.
 
 ### 4.2 Ajouter un ennemi
 
-1. **La classe**, dans `classes/ennemi.py` : elle hérite de `Extra` et ne change que ce qui la distingue.
-2. **L'image**, ajoutée au dictionnaire `enemy_images` de `charger_images()`.
-3. **L'enregistrement**, dans `init_ennemy()` : le nom du type dans le dictionnaire `classes_ennemis`, et son poids dans le tirage au sort selon le score.
+1. **Les caractéristiques** : une ligne dans le dictionnaire `TYPES_ENNEMIS` de `classes/ennemi.py`.
+2. **L'image**, ajoutée au dictionnaire `enemy_images` de `charger_images()`, sous la même clé.
+3. **L'apparition**, dans `init_ennemy()` : le nom du type et son poids dans le tirage au sort selon le score.
 
 ```python
-class EnnemiRapide(Extra):
-    def __init__(self, x, y, limite_gauche, limite_droite, limite_bas, enemyImg, dh, dv):
-        super().__init__(x, y, limite_gauche, limite_droite, limite_bas, enemyImg, dh, dv)
-        self.speed = 9
+"rapide": {"vitesse": 9, "tire": False},              # dans TYPES_ENNEMIS
 ```
 
-`EnnemiManager` déplace et affiche tous les ennemis de sa liste sans connaître leur type : aucune de ses lignes ne change, pas plus que les collisions. Un ennemi peut aussi recevoir un comportement par composition : `EnnemiTireur` possède sa propre arme, `EnemyWeapon`, qui tire vers la position du joueur.
+`EnnemiManager` met à jour, affiche et teste les collisions de tous les ennemis sans connaître leur type : aucune de ses lignes ne change. Un comportement nouveau s'écrit une seule fois comme méthode de `Ennemi`, puis s'active par une valeur du dictionnaire — c'est ainsi que `"tire": True` déclenche `capacite_tir()` pour le tireur, qui utilise la même fonction `tirer()` que le joueur avec l'arme `"ennemi"` de `ARMES`.
 
 ### 4.3 Ajouter un style de joueur
 
@@ -167,4 +159,4 @@ Le déplacement et ses limites viennent de `Player`, le changement d'image selon
 
 ### 4.4 Modifier l'équilibrage
 
-Changer la cadence de tir, la vitesse des ennemis, la courbe des shurikens ou les points par ennemi détruit se fait dans `config/config.py`, sans ouvrir une seule classe.
+Les réglages généraux — cadence de tir du joueur, courbe des shurikens, points par ennemi détruit — se trouvent dans `config/config.py` ; les caractéristiques propres à chaque arme et à chaque ennemi, dans les dictionnaires `ARMES` et `TYPES_ENNEMIS`. Aucun équilibrage ne demande de modifier le comportement d'une classe.

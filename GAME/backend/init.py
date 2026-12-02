@@ -6,7 +6,7 @@
 
 import pygame
 from classes.player import Avion,images_avion
-from classes.ennemi import Extra, EnnemiClassique, EnnemiRapide, EnnemiTireur # EnnemiBoss
+from classes.ennemi import Ennemi
 from config.asset_paths import BACKGROUND, PLAYER, ENEMY, PROJECTILE
 from config.config import L_SCREEN, H_SCREEN, PLAYER_WIDTH, PLAYER_HEIGHT, ENEMY_WIDTH, ENEMY_HEIGHT
 import random
@@ -119,29 +119,13 @@ def init_ennemy(enemy_images, enemy_bullet_image, score):
             weights=[50, 30, 20]
         )[0]
 
-    # --- Nom du type -> classe correspondante ---
-    classes_ennemis = {
-        "classique": EnnemiClassique,
-        "rapide": EnnemiRapide,
-        "tireur": EnnemiTireur
-        # "boss": EnnemiBoss
-    }
-
-    # --- Le tireur demande une image de projectile en plus ---
-    if type_ennemi == "tireur":
-        ennemi = EnnemiTireur(
-            x, y,
-            limite_gauche, limite_droite, limite_bas,
-            enemy_images[type_ennemi],
-            direction, vitesse_descente,
-            enemy_bullet_image
-        )
-    else:
-        ennemi = classes_ennemis[type_ennemi](
-            x, y,
-            limite_gauche, limite_droite, limite_bas,
-            enemy_images[type_ennemi],
-            direction, vitesse_descente
-        )
+    # --- Une seule classe : le type choisit les valeurs dans TYPES_ENNEMIS ---
+    ennemi = Ennemi(
+        type_ennemi, x, y,
+        limite_gauche, limite_droite, limite_bas,
+        enemy_images[type_ennemi],
+        direction, vitesse_descente,
+        enemy_bullet_image
+    )
 
     return [ennemi]

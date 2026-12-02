@@ -1,124 +1,101 @@
 # =============================================================================
-#  ENNEMIS - deplacement, affichage et types
-#  Ennemi gere le deplacement, Extra y ajoute l'affichage, puis chaque type
-#  d'ennemi herite de Extra en ne changeant que ce qui le distingue.
+#  ENNEMIS - une seule classe, les types sont decrits dans un dictionnaire
+#  Le dictionnaire ne contient que des VALEURS (vitesse, tire ou non) :
+#  le comportement (deplacement, tir) reste ecrit dans la classe Ennemi.
 # =============================================================================
 
 from classes.entite import Entite
 from classes.arme import tirer, update_projectiles, afficher_projectiles
 from config.config import REFERENCE_FRAME
 
+# =============================================================================
+#  LES DIFFERENTS TYPES D'ENNEMIS
+# =============================================================================
+
+# Ajouter un ennemi = ajouter une ligne (et son image dans backend/init.py).
+#   vitesse : vitesse horizontale
+#   tire    : True -> tire vers le joueur (arme "ennemi" de classes/arme.py)
+TYPES_ENNEMIS = {
+    "classique": {"vitesse": 5, "tire": False},
+    "rapide":    {"vitesse": 9, "tire": False},
+    "tireur":    {"vitesse": 2, "tire": True},
+    # "boss":    {"vitesse": 3, "tire": False},   # A IMPLEMENTER
+}
+
 
 # =============================================================================
-#  DEPLACEMENT DE BASE
+#  CLASSE ENNEMI
 # =============================================================================
 
-class Ennemi:
-    def __init__(self, x, y, speed, speed_down, limite_gauche, limite_droite, limite_bas, dh, dv):
-        self.x = x
-        self.y = y
-        self.speed = speed
-        self.speed_down = speed_down
+class Ennemi(Entite):
+    def __init__(self, type_ennemi, x, y, limite_gauche, limite_droite, limite_bas,
+                 enemyImg, dh, dv, bullet_image=None):
+        Entite.__init__(self, x, y, enemyImg)
+
+        # --- Caracteristiques du type, lues dans le dictionnaire ---
+        stats = TYPES_ENNEMIS[type_ennemi]
+        self.type = type_ennemi
+        self.speed = stats["vitesse"]
+        self.tire = stats["tire"]
+
+        # --- Deplacement ---
+        self.speed_down = 1
         self.limite_gauche = limite_gauche
         self.limite_droite = limite_droite
         self.limite_bas = limite_bas
         self.dh = dh
         self.dv = dv
 
+        # --- Tir : memes attributs que le joueur (voir classes/arme.py) ---
+        # Liste vide pour les ennemis qui ne tirent pas.
+        self.type_arme = "ennemi"
+        self.bullet_image = bullet_image
+        self.bullets = []
+        self.last_shot = 0
+
+    # --- Appele a chaque image : deplacement, tir, projectiles ---
+    def update(self, dt, joueur):
+        self.move(dt)
+        if self.tire:
+            self.capacite_tir(joueur)
+        update_projectiles(self.bullets, dt)
+
     # --- Va-et-vient horizontal + descente progressive ---
     def move(self, dt):
-
-        #G / D
+        # G / D
         self.x += self.speed * self.dh * (dt / REFERENCE_FRAME)
 
         if self.x >= self.limite_droite:
             self.dh = -1
         if self.x <= self.limite_gauche:
             self.dh = 1
-        
-        #B / H
+
+        # B / H
         self.y += self.speed_down * self.dv * (dt / REFERENCE_FRAME)
 
         if self.y >= self.limite_bas:
             self.dv = 0
-        
-        #hit box
+
+        # Hitbox
         self.hitbox.x = self.x
-        self.hitbox.y = self.y  
-        
+        self.hitbox.y = self.y
 
-
-# =============================================================================
-#  ENNEMI AFFICHABLE
-# =============================================================================
-
-class Extra(Ennemi, Entite): # ennemi pour les déplacements, entite pour l'image/hitbox/affichage
-    def __init__(self, x, y, limite_gauche, limite_droite, limite_bas, enemyImg, dh, dv):
-        Ennemi.__init__(
-            self, x, y, 5, 1,
-            limite_gauche, limite_droite, limite_bas, dh, dv
-        )
-        Entite.__init__(self, x, y, enemyImg)
-
+    # --- Dessine l'ennemi et ses projectiles ---
     def afficher(self, screen):
         super().afficher(screen)
+        afficher_projectiles(self.bullets, screen)
 
-
-# Les différents ennemis (héritage depuis Extra)
-
-
-# =============================================================================
-#  LES DIFFERENTS TYPES D'ENNEMIS
-# =============================================================================
-
-# Chaque type ne redefinit que sa vitesse ou son comportement propre.
-
-# --- Ennemi de base : vitesse 5 ---
-class EnnemiClassique(Extra):
-    pass
-
-
-# --- Plus rapide : vitesse 9 ---
-class EnnemiRapide(Extra):
-    def __init__(self, x, y, limite_gauche, limite_droite,
-                 limite_bas, enemyImg, dh, dv):
-        super().__init__(
-            x, y, limite_gauche, limite_droite,
-            limite_bas, enemyImg, dh, dv
-        )
-        self.speed = 9
-
-
-# --- Lent, mais tire vers le joueur (il garde ses propres projectiles) ---
-class EnnemiTireur(Extra):
-    def __init__(self, x, y, limite_gauche, limite_droite,
-                 limite_bas, enemyImg, dh, dv, bullet_image):
-        super().__init__(
-            x, y, limite_gauche, limite_droite,
-            limite_bas, enemyImg, dh, dv
-        )
-        self.speed = 2
-
-        # Tir : memes attributs que le joueur (voir classes/arme.py)
-        self.type_arme = "ennemi"
-        self.bullet_image = bullet_image
-        self.bullets = []
-        self.last_shot = 0
+    # =========================================================================
+    #  CAPACITES SPECIALES
+    # =========================================================================
 
     # --- Tire depuis le bas de l'ennemi, vers le joueur ---
-    def update_tirs(self, dt, joueur):
+    def capacite_tir(self, joueur):
         tirer(
             self, self.bullet_image,
             self.x + self.hitbox.width // 2,
             self.y + self.hitbox.height,
             joueur
         )
-        update_projectiles(self.bullets, dt)
 
-    def afficher(self, screen):
-        super().afficher(screen)
-        afficher_projectiles(self.bullets, screen)
 
-# --- A IMPLEMENTER : boss resistant a plusieurs tirs ---
-class EnnemiBoss(Extra):
-    pass

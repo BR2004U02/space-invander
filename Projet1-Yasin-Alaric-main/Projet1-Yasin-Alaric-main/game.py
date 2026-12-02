@@ -17,6 +17,7 @@ SPAWN_DELAY_STEP = 25        # millisecondes gagnées par point de score
 
 TANK_CHANCE = 0.25           # 25% de chance d'avoir un tank
 POWERUP_CHANCE = 0.2         # 20% de chance qu'un ennemi mort laisse un power-up
+INVULNERABILITY_DELAY = 1000 # durée d'invulnérabilité après un coup reçu (ms)
 
 DEFAULT_BACKGROUND = chemin('image', 'background.png')
 LEVEL_MUSIC = {1: chemin('sounds', 'background.wav')}
@@ -30,6 +31,7 @@ class Game:
         self.powerups = []
         self.level = 1
         self.last_spawn = 0
+        self.last_hit = -INVULNERABILITY_DELAY   # le tout premier coup compte
         self.running = True
         self.game_over = False
 
@@ -39,6 +41,9 @@ class Game:
     def _init_pygame(self):
         """Initialise la fenêtre, les polices et les ressources de base."""
         pygame.init()
+        # Manettes : sans cette ligne, un evenement de manette peut faire
+        # echouer pygame.event.get() (KeyError sur l'identifiant du peripherique).
+        pygame.joystick.init()
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
         self.font = pygame.font.Font(None, 80)
         self.hud_font = pygame.font.Font(None, 30)
@@ -118,18 +123,30 @@ class Game:
             elif powerup.is_out_of_screen(self.get_screen_size()[1]):
                 self.powerups.remove(powerup)
 
+    def hit_player(self, player, ennemi):
+        """
+        Retire les dégâts de l'ennemi au joueur, puis fait disparaitre l'ennemi.
+        Un seul coup est compté par tranche de INVULNERABILITY_DELAY millisecondes :
+        sans cela, une rangée d'ennemis qui franchit la ligne au même instant
+        retirerait toute la vie du joueur d'un seul coup.
+        """
+        self.ennemies.remove(ennemi)
+        now = pygame.time.get_ticks()
+        if now - self.last_hit >= INVULNERABILITY_DELAY:
+            player.take_damage(ennemi.get_damage())
+            self.last_hit = now
+
     def handle_player_collisions(self, player):
         """
         Vérifie les collisions entre le joueur et les ennemis.
-        Si un ennemi touche le joueur : le joueur perd les dégâts de l'ennemi et l'ennemi disparait.
-        Si un ennemi arrive à la hauteur du joueur ou si le joueur n'a plus de vie : game over.
+        Un ennemi qui touche le joueur, ou qui atteint sa hauteur, lui retire ses
+        dégâts et disparait. La partie s'arrête quand le joueur n'a plus de PV.
         """
         for ennemi in self.ennemies[:]:
-            if ennemi.get_rect().colliderect(player.get_rect()):
-                player.take_damage(ennemi.get_damage())
-                self.ennemies.remove(ennemi)
-            elif ennemi.get_y() + ennemi.image.get_height() >= player.get_y():
-                self.game_over = True
+            touche_le_joueur = ennemi.get_rect().colliderect(player.get_rect())
+            atteint_le_bas = ennemi.get_y() + ennemi.image.get_height() >= player.get_y()
+            if touche_le_joueur or atteint_le_bas:
+                self.hit_player(player, ennemi)
         if not player.is_alive():
             self.game_over = True
 

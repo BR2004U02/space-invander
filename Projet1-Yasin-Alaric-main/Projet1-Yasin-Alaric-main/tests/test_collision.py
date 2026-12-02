@@ -6,7 +6,7 @@ os.environ["SDL_AUDIODRIVER"] = "dummy"
 
 from bullet import Bullet
 from ennemy import Ennemy, EnnemiTank
-from game import Game
+from game import Game, INVULNERABILITY_DELAY
 from player import Player
 
 
@@ -47,14 +47,38 @@ class CollisionTest(unittest.TestCase):
         self.game.handle_player_collisions(self.joueur)
         self.assertEqual(self.joueur.get_hp(), 1)
         self.assertFalse(self.game.game_over)
+        # L'invulnerabilite est passee : le coup suivant compte a nouveau.
+        self.game.last_hit -= INVULNERABILITY_DELAY
         self.game.ennemies.append(Ennemy(self.joueur.get_x(), self.joueur.get_y(), hp=1, damage=1, game=self.game))
         self.game.handle_player_collisions(self.joueur)
         self.assertEqual(self.joueur.get_hp(), 0)
         self.assertTrue(self.game.game_over)
 
-    def test_ennemy_reaching_bottom_is_game_over(self):
+    def test_ennemy_touching_player_hurts_only_once_per_invulnerability(self):
+        """Deux ennemis au meme instant ne retirent qu'un seul coup."""
+        for _ in range(2):
+            self.game.ennemies.append(
+                Ennemy(self.joueur.get_x(), self.joueur.get_y(), hp=1, damage=1, game=self.game)
+            )
+        self.game.handle_player_collisions(self.joueur)
+        self.assertEqual(self.joueur.get_hp(), 2)
+        self.assertEqual(self.game.ennemies, [])
+
+    def test_ennemy_reaching_bottom_hurts_player(self):
+        """Un ennemi qui atteint la hauteur du joueur coute un PV, pas la partie."""
         self.game.ennemies.append(Ennemy(0, 450, hp=1, game=self.game))
         self.game.handle_player_collisions(self.joueur)
+        self.assertEqual(self.joueur.get_hp(), 2)
+        self.assertEqual(self.game.ennemies, [])
+        self.assertFalse(self.game.game_over)
+
+    def test_player_dies_after_three_ennemies_reach_bottom(self):
+        """Trois passages espaces dans le temps terminent la partie."""
+        for _ in range(3):
+            self.game.last_hit -= INVULNERABILITY_DELAY
+            self.game.ennemies.append(Ennemy(0, 450, hp=1, game=self.game))
+            self.game.handle_player_collisions(self.joueur)
+        self.assertEqual(self.joueur.get_hp(), 0)
         self.assertTrue(self.game.game_over)
 
     def test_weapon_damage_is_used(self):

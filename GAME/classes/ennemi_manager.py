@@ -32,10 +32,7 @@ class EnnemiManager:
 
         # Déplacement et tirs des ennemis
         for ennemi in self.ennemis:
-            ennemi.move(dt)
-
-            if hasattr(ennemi, "update_tirs"):
-                ennemi.update_tirs(dt, joueur)
+            ennemi.update(dt, joueur)
 
     # --- Dessine tous les ennemis de la liste ---
     def afficher(self, screen):
@@ -45,10 +42,9 @@ class EnnemiManager:
     # --- Un projectile ennemi touche-t-il le joueur ? ---
     def verifier_collisions(self, joueur):
         for ennemi in self.ennemis:
-            if hasattr(ennemi, "bullets"):
-                for bullet in ennemi.bullets[:]:
-                    if bullet.hitbox.colliderect(joueur.hitbox):
-                        ennemi.bullets.remove(bullet)
-                        return True
+            for bullet in ennemi.bullets[:]:
+                if bullet.hitbox.colliderect(joueur.hitbox):
+                    ennemi.bullets.remove(bullet)
+                    return True
 
         return False
