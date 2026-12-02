@@ -58,15 +58,22 @@ class Game:
     def handle_collisions(self, player):
         """
         Vérifie les collisions entre les balles du joueur et les ennemis.
-        Si une balle touche un ennemi : la balle disparait et l'ennemi perd des PV (take_damage).
-        Si l'ennemi n'a plus de vie, il est retiré du jeu.
+        Si une balle classique touche un ennemi : la balle disparait et l'ennemi perd des PV (take_damage).
+        Si une balle perforante touche un ennemi : l'ennemi disparait mais la balle continue.
         """
         for bullet in player.weapon.shooted_bullets[:]:
             for ennemi in self.ennemies:
-                if ennemi.is_hit_by(bullet):
-                    ennemi.take_damage(bullet.damage)
-                    player.weapon.shooted_bullets.remove(bullet)
-                    break
+
+                if ennemi.is_hit_by(bullet) and ennemi not in bullet.hit_enemies:
+                    if bullet.piercing:
+                        ennemi.take_damage(bullet.damage)
+                        bullet.hit_enemies.add(ennemi)
+
+                    else:
+                        ennemi.take_damage(bullet.damage)
+                        player.weapon.shooted_bullets.remove(bullet)
+                        break
+
         for ennemi in self.ennemies[:]:
             if not ennemi.is_alive():
                 self.ennemies.remove(ennemi)

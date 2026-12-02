@@ -46,7 +46,7 @@ class Arme:
             return False
 
         self.last_shot = current_time
-        bullet = Bullet(0, start_y, self.damage)
+        bullet = Bullet(0, start_y, self.damage, piercing=(self.type == "Canon")) # ajout du seul type d'arme perforante
         bullet.coordinate.setX(center_x - bullet.image.get_width() // 2)
         self.shooted_bullets.append(bullet)
         if self.ammo is not None:

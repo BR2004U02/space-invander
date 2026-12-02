@@ -5,13 +5,15 @@ from ressources import chemin
 
 class Bullet:
 
-     def __init__(self, x, y, weapon_damage=1):
-         self.image = pygame.image.load(chemin('image', 'bullet.png'))
+     def __init__(self, x, y, weapon_damage=1, piercing=False):
+         self.image = pygame.image.load(chemin('image', 'bullet.png')).convert_alpha()
          self.coordinate = Coordinate(x, y)
          self.speed = -50
          self.default_damage = 1
          # dégâts totaux = dégâts de la balle * dégâts de l'arme
          self.damage = self.default_damage * weapon_damage
+         self.piercing = piercing
+         self.hit_enemies = set() # pour enemies déjà touchés par une balle perforante
 
      def update(self):
          self.coordinate.move(dy=self.speed)
