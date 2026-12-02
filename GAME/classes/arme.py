@@ -1,207 +1,134 @@
 # =============================================================================
 #  ARMES ET PROJECTILES
-#  Deux familles : les projectiles (ce qui vole) et les armes (ce qui les
-#  cree a une certaine cadence). Le joueur dispose de deux armes, les
-#  ennemis tireurs d'une troisieme.
+#  Une seule classe : Projectile (ce qui vole a l'ecran).
+#  Il n'y a pas d'objet "arme" dans le jeu : c'est l'avion (joueur ou ennemi)
+#  qui tire. Ce qui differe d'une arme a l'autre est decrit dans le dict ARMES,
+#  et le tireur garde lui-meme : type_arme, bullets (liste), last_shot (ms).
 # =============================================================================
 
-# arme + balle
-# recuperer la position du canon  pour y tirer la balle correctement positionné
-# bonus tirer grace a la souris + viser
-
-
-import pygame
 import math
+import pygame
 
 from classes.entite import Entite
-from config.config import REFERENCE_FRAME, SHURIKEN_AMPLITUDE, SHURIKEN_LONGUEUR
+from config.config import (
+    REFERENCE_FRAME, BULLET_SPEED, SHOOT_DELAY,
+    SHURIKEN_AMPLITUDE, SHURIKEN_LONGUEUR, L_SCREEN, H_SCREEN
+)
 
-
-
-# =============================================================================
-#  PROJECTILES DU JOUEUR
-# =============================================================================
-
-# --- Balle classique : monte tout droit ---
-class Bullet(Entite):
-    def __init__(self, image):
-        super().__init__(0, 0, image)
-        self.speed = 10
-        self.state = "ready"
-
-    # --- Place la balle au canon et la met en vol ---
-    def fire(self, x, y):
-        if self.state == "ready":
-            self.x = x
-            self.y = y
-            self.hitbox.topleft = (self.x, self.y)
-            self.state = "fire"
-
-    # --- Montee, puis disparition une fois sortie par le haut ---
-    def update(self, dt):
-        if self.state == "fire":
-            self.y -= self.speed * (dt / REFERENCE_FRAME)
-            self.hitbox.y = self.y
-
-            if self.y < 0:
-                self.state = "ready"
-
-    def afficher(self, screen):
-        if self.state == "fire":
-            super().afficher(screen)
-
+MARGE_COURBE = 200   # le shuriken peut sortir de l'ecran puis revenir
 
 
 # =============================================================================
-#  PROJECTILE ENNEMI
+#  CARACTERISTIQUES DES ARMES
 # =============================================================================
+#   vitesse     : pixels par frame de reference
+#   delai       : millisecondes entre deux tirs
+#   trajectoire : "droite" (ligne) ou "sinus" (courbe du shuriken)
+#   vise        : True -> le tir part vers le centre de la cible
+#   hitbox      : agrandit (+) ou retrecit (-) la hitbox, en pixels
+#   centrer     : centre l'image sur le point de tir
+#   tirs        : un dict par projectile cree a chaque tir
+#                 (dx : decalage horizontal, sens : -1 gauche / 1 droite)
+ARMES = {
+    # --- Joueur, arme 1 : deux balles droites, une sur chaque aile ---
+    "double": {
+        "vitesse": BULLET_SPEED, "delai": SHOOT_DELAY,
+        "trajectoire": "droite", "vise": False, "hitbox": 0, "centrer": False,
+        "tirs": [{"dx": -5}, {"dx": 55}],
+    },
+    # --- Joueur, arme 2 : deux shurikens qui se croisent ---
+    "shuriken": {
+        "vitesse": BULLET_SPEED, "delai": SHOOT_DELAY,
+        "trajectoire": "sinus", "vise": False, "hitbox": 0, "centrer": True,
+        "tirs": [{"dx": 45, "sens": -1}, {"dx": 45, "sens": 1}],
+    },
+    # --- Ennemi tireur : un tir lent vers le joueur, facile a esquiver ---
+    "ennemi": {
+        "vitesse": 4, "delai": 5000,
+        "trajectoire": "droite", "vise": True, "hitbox": -17, "centrer": False,
+        "tirs": [{"dx": 0}],
+    },
+}
 
-# --- Vise le joueur au moment du tir, puis garde sa direction ---
-class EnemyBullet(Entite):  # va vers la position du joueur lors du tir
-    def __init__(self, image, x, y, target_x, target_y):
+
+# =============================================================================
+#  PROJECTILE : une seule classe, pilotee par les stats de son arme
+# =============================================================================
+class Projectile(Entite):
+    def __init__(self, image, x, y, stats, sens=1, cible=None):
+        if stats["centrer"]:
+            x -= image.get_width() // 2
         super().__init__(x, y, image)
-        self.speed = 4  # vitesse de balles ennemies
 
-        dx = target_x - x  # diff entre balle au début et joueur
-        dy = target_y - y
-        distance = math.hypot(dx, dy)
-
-        self.direction_x = dx / distance  # direction à prendre
-        self.direction_y = dy / distance
-
-        self.hitbox = self.hitbox.inflate(
-            -17, -17
-        )  # à changer si trop faicile/compliqué à esquiver les tirs ennemis
-
-    def update(self, dt):
-        self.x += (
-            self.direction_x * self.speed * (dt / REFERENCE_FRAME)
-        )  # déplacemeent (vecteur de déplacement)
-        self.y += self.direction_y * self.speed * (dt / REFERENCE_FRAME)
-
-        self.hitbox.x = self.x
-        self.hitbox.y = self.y
-
-    def afficher(self, screen):
-        super().afficher(screen)
-
-
-
-# =============================================================================
-#  ARMES DU JOUEUR
-# =============================================================================
-
-# --- Arme de base : 2 balles droites, une cadence ---
-class Weapon:
-    def __init__(self, bullet_image):
-
-        self.bullet_image = bullet_image
-        self.bullets = []
-
-        self.last_shot = 0
-        self.shoot_delay = 600  # firerate (en millisecondes)
-
-    # --- Cree les projectiles : SEULE methode redefinie par les sous-classes ---
-    def create_2_bullets(self, x, y):
-
-        bullet1 = Bullet(self.bullet_image)
-        bullet2 = Bullet(self.bullet_image)
-
-        bullet1.fire(x - 5, y)
-        bullet2.fire(x + 55, y)
-
-        self.bullets.append(bullet1)
-        self.bullets.append(bullet2)
-
-    # --- Minuteur : ne tire que si le delai est ecoule ---
-    def shoot_continuous(self, x, y):
-        current_time = pygame.time.get_ticks()
-
-        if current_time - self.last_shot >= self.shoot_delay:
-            self.create_2_bullets(x, y)
-            self.last_shot = current_time
-
-    # --- Fait avancer les balles et retire celles qui sont sorties ---
-    def update(self, dt):
-        for bullet in self.bullets[:]:
-            bullet.update(dt)
-            if bullet.state == "ready":
-                self.bullets.remove(bullet)
-
-    def afficher(self, screen):
-        for bullet in self.bullets:
-            bullet.afficher(screen)
-
-
-
-# --- Shuriken : meme montee que Bullet, mais en suivant une courbe ---
-class Shuriken(Bullet):
-    """Monte comme une balle, mais en suivant une courbe."""
-
-    def __init__(self, image, sens):
-        super().__init__(image)
-        self.sens = sens              # -1 : part vers la gauche, 1 : vers la droite
-        self.x_depart = 0
-        self.y_depart = 0
-
-    # --- Memorise le point de depart, pour calculer la courbe ---
-    def fire(self, x, y):
-        super().fire(x, y)
-        self.x_depart = x
+        self.stats = stats
+        self.sens = sens
+        self.x_ligne = x              # position x sans la courbe
         self.y_depart = y
+        self.taille = image.get_size()
+
+        # Direction : vers la cible si l'arme vise, sinon tout droit vers le haut
+        if cible:
+            dx, dy = cible[0] - x, cible[1] - y
+            d = math.hypot(dx, dy) or 1   # evite la division par zero
+            self.dir_x, self.dir_y = dx / d, dy / d
+        else:
+            self.dir_x, self.dir_y = 0, -1
+
+        r = stats["hitbox"]
+        self.hitbox = self.hitbox.inflate(r, r)
+        self._placer_hitbox()
 
     def update(self, dt):
-        super().update(dt)            # la montée est celle de Bullet
-        distance = self.y_depart - self.y
-        self.x = self.x_depart + self.sens * SHURIKEN_AMPLITUDE * math.sin(distance / SHURIKEN_LONGUEUR)
-        self.hitbox.x = self.x
+        avance = self.stats["vitesse"] * (dt / REFERENCE_FRAME)
+        self.x_ligne += self.dir_x * avance
+        self.y += self.dir_y * avance
+        self.x = self.x_ligne
 
+        if self.stats["trajectoire"] == "sinus":
+            distance = self.y_depart - self.y
+            self.x += self.sens * SHURIKEN_AMPLITUDE * math.sin(distance / SHURIKEN_LONGUEUR)
 
+        self._placer_hitbox()
 
-# --- Seconde arme : 2 shurikens qui se croisent ---
-class WeaponShuriken(Weapon):
-    # --- Deux shurikens, un vers la gauche et un vers la droite ---
-    def create_2_bullets(self, x, y):
-        for sens in (-1, 1):          # deux shurikens qui se croisent
-            shuriken = Shuriken(self.bullet_image, sens)
-            shuriken.fire(x + 45 - shuriken.hitbox.width // 2, y)   # centre de l'avion
-            self.bullets.append(shuriken)
+    # --- Hitbox centree sur l'image (meme si elle est retrecie) ---
+    def _placer_hitbox(self):
+        self.hitbox.center = (self.x + self.taille[0] / 2, self.y + self.taille[1] / 2)
+
+    def est_sorti(self):
+        return (self.y < 0 or self.y > H_SCREEN
+                or self.x < -MARGE_COURBE or self.x > L_SCREEN + MARGE_COURBE)
 
 
 # =============================================================================
-#  ARME DES ENNEMIS
+#  TIR : fonctions utilisees par le joueur et les ennemis tireurs
 # =============================================================================
 
-# --- Tir lent et dirige vers le joueur ---
-class EnemyWeapon:
-    def __init__(self, bullet_image):
-        self.bullet_image = bullet_image
-        self.bullets = []
-        self.last_shot = 0
-        self.shoot_delay = 5000  # délai entre les tirs
+# --- Cree les projectiles de l'arme du tireur si le delai est ecoule ---
+def tirer(tireur, image, x, y, cible=None):
+    stats = ARMES[tireur.type_arme]
+    maintenant = pygame.time.get_ticks()
+    if maintenant - tireur.last_shot < stats["delai"]:
+        return
+    tireur.last_shot = maintenant
 
-    def shoot(self, x, y, player):
-        current_time = pygame.time.get_ticks()
+    point_vise = None
+    if stats["vise"] and cible:
+        point_vise = cible.hitbox.center
 
-        if current_time - self.last_shot >= self.shoot_delay:
-            bullet = EnemyBullet(
-                self.bullet_image,
-                x,
-                y,
-                player.x + player.hitbox.width / 2,
-                player.y + player.hitbox.height / 2,
-            )
+    for tir in stats["tirs"]:
+        tireur.bullets.append(Projectile(
+            image, x + tir["dx"], y, stats, tir.get("sens", 1), point_vise
+        ))
 
-            self.bullets.append(bullet)
-            self.last_shot = current_time
 
-    def update(self, dt):
-        for bullet in self.bullets[:]:
-            bullet.update(dt)
+# --- Fait avancer les projectiles et retire ceux qui sont sortis ---
+def update_projectiles(bullets, dt):
+    for bullet in bullets[:]:
+        bullet.update(dt)
+        if bullet.est_sorti():
+            bullets.remove(bullet)
 
-            if bullet.y > 800 or bullet.x < 0 or bullet.x > 1280:
-                self.bullets.remove(bullet)
 
-    def afficher(self, screen):
-        for bullet in self.bullets:
-            bullet.afficher(screen)
+def afficher_projectiles(bullets, screen):
+    for bullet in bullets:
+        bullet.afficher(screen)

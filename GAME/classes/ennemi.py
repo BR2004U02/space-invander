@@ -5,7 +5,7 @@
 # =============================================================================
 
 from classes.entite import Entite
-from classes.arme import EnemyWeapon
+from classes.arme import tirer, update_projectiles, afficher_projectiles
 from config.config import REFERENCE_FRAME
 
 
@@ -89,7 +89,7 @@ class EnnemiRapide(Extra):
         self.speed = 9
 
 
-# --- Lent, mais tire vers le joueur (composition : il possede une arme) ---
+# --- Lent, mais tire vers le joueur (il garde ses propres projectiles) ---
 class EnnemiTireur(Extra):
     def __init__(self, x, y, limite_gauche, limite_droite,
                  limite_bas, enemyImg, dh, dv, bullet_image):
@@ -98,20 +98,26 @@ class EnnemiTireur(Extra):
             limite_bas, enemyImg, dh, dv
         )
         self.speed = 2
-        self.weapon = EnemyWeapon(bullet_image)
+
+        # Tir : memes attributs que le joueur (voir classes/arme.py)
+        self.type_arme = "ennemi"
+        self.bullet_image = bullet_image
+        self.bullets = []
+        self.last_shot = 0
 
     # --- Tire depuis le bas de l'ennemi, vers le joueur ---
     def update_tirs(self, dt, joueur):
-        self.weapon.shoot(
+        tirer(
+            self, self.bullet_image,
             self.x + self.hitbox.width // 2,
             self.y + self.hitbox.height,
             joueur
         )
-        self.weapon.update(dt)
+        update_projectiles(self.bullets, dt)
 
     def afficher(self, screen):
         super().afficher(screen)
-        self.weapon.afficher(screen)
+        afficher_projectiles(self.bullets, screen)
 
 # --- A IMPLEMENTER : boss resistant a plusieurs tirs ---
 class EnnemiBoss(Extra):

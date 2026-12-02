@@ -4,7 +4,17 @@ from arme import creer_arme
 from entity import Entity
 from ressources import chemin
 
+"""
+La classe player semble  utilisé beaucoup de petité fonction, nous nous avons priviligier peu de grosse fonction, 
+certaine fonction aurait pu etre remplacer par des acquisitions d valeur par des variable comme ;
+- taille en pixel de l image
 
+
+La classe arme, toute les armes utilise la meme classe mais avec des valeur de variable 
+différente, nous nous ajoutions une sous classe, le model utilisé par 
+ce groupe semble plus simple et mieux optimiser
+
+"""
 class Player(Entity):
 
     def __init__(self, game, name):

@@ -1,12 +1,11 @@
 # =============================================================================
 #  PARTIE - etat et regles d'une partie en cours
 #  Regroupe tous les objets du jeu et expose quatre etapes a la boucle :
-#  changer_arme(), update(), dessiner() et game_over().
+#  changer_arme(), tirer(), update(), dessiner() et game_over().
 # =============================================================================
 
 import pygame
-from classes.arme import Weapon
-from classes.arme import Weapon, WeaponShuriken
+from classes.arme import tirer, update_projectiles, afficher_projectiles
 from classes.fond import Fond
 from classes.score import Score
 from classes.barre_de_vie import BarreDeVie
@@ -47,10 +46,14 @@ class Partie:
         # Score
         self.score = Score()
 
-        # Armes
-        self.armes = [Weapon(self.bullet_images), WeaponShuriken(self.shuriken_image)]
+        # Armes du joueur : cle du dict ARMES -> image du projectile
+        self.images_tirs = {
+            "double": self.bullet_images,
+            "shuriken": self.shuriken_image,
+        }
+        self.types_armes = list(self.images_tirs)   # ordre du changement d'arme
         self.index_arme = 0
-        self.weapons = self.armes[0]          # l'arme en main
+        self.joueur.type_arme = self.types_armes[0]
 
         # Indication du changement d'arme (texte préparé une seule fois)
         self.indication = pygame.font.Font(None, HINT_FONT_SIZE).render(HINT_TEXT, True, WHITE)
@@ -70,11 +73,23 @@ class Partie:
 # =============================================================================
 
     # Passe a l'arme suivante de la liste. Les projectiles deja tires
-    # continuent leur course : toutes les armes restent mises a jour.
+    # continuent leur course : ils restent dans joueur.bullets.
     def changer_arme(self):
-        self.index_arme = (self.index_arme + 1) % len(self.armes)
-        self.weapons = self.armes[self.index_arme]  
-        self.game_over_screen = game_over_screen
+        self.index_arme = (self.index_arme + 1) % len(self.types_armes)
+        self.joueur.type_arme = self.types_armes[self.index_arme]
+
+
+# =============================================================================
+#  TIR DU JOUEUR (barre espace)
+# =============================================================================
+
+    def tirer(self):
+        tirer(
+            self.joueur,
+            self.images_tirs[self.joueur.type_arme],
+            self.joueur.x + 30,
+            self.joueur.y
+        )
         
         
 
@@ -92,9 +107,8 @@ class Partie:
         # Mise à jour des ennemis
         self.ennemi_manager.update(dt, self.joueur, self.score.value)
 
-        # Mise à jour des projectiles
-        for arme in self.armes:
-            arme.update(dt)
+        # Mise à jour des projectiles du joueur
+        update_projectiles(self.joueur.bullets, dt)
 
         # Invulnérabilité
         self.temps_invulnerable = max(
@@ -140,9 +154,8 @@ class Partie:
         # Indication du changement d'arme
         screen.blit(self.indication, (HINT_X, HINT_Y))
 
-        # Projectiles
-        for arme in self.armes:
-            arme.afficher(screen)
+        # Projectiles du joueur
+        afficher_projectiles(self.joueur.bullets, screen)
 
 
 # =============================================================================
@@ -151,13 +164,11 @@ class Partie:
 
     def gerer_collisions(self):
         # Collision entre les projectiles et les ennemis
-        ennemis_detruits = 0
-        for arme in self.armes:
-            ennemis_detruits += collision_bullets_ennemies(
-            arme.bullets,
+        ennemis_detruits = collision_bullets_ennemies(
+            self.joueur.bullets,
             self.ennemi_manager.ennemis,
             self.sons.explosion
-            )
+        )
 
         self.score.ajouter_points(ennemis_detruits)
 

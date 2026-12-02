@@ -34,6 +34,8 @@
 - [x] Fond défilant
 - [x] Musique et bruitages
 - [x] Écran de game over
+- [x] Seconde arme du joueur : shurikens en courbe (`WeaponShuriken`)
+- [x] Changement d'arme à la volée (flèche du haut) + indication à l'écran
 
 ### Optimisation
 - [x] Images chargées une seule fois au démarrage (`charger_images()`)
@@ -45,53 +47,84 @@
 - [x] `requirements.txt`
 - [x] `README.md` à jour
 - [x] `.gitignore` complet
+- [x] Nettoyage du dépôt (archives, caches, `.idea` retirés du suivi)
+- [x] Commentaires de section dans les 16 fichiers Python
+- [x] Rapport de conception (PDF) + diagrammes de classes
+- [x] Phases préparatoires par élément dans `doc/PP/`
 
 ---
 
-## À faire
+## À faire — répartition
+
+Chacun travaille sur ses propres fichiers pour éviter les conflits de fusion.
+**L** = Luka, **R** = Roméo. À confirmer entre vous avant de commencer.
 
 ### Priorité haute — exigences de l'énoncé
-- [ ] **Polymorphisme** : supprimer les `hasattr()` de `ennemi_manager.py` au profit
-      d'une méthode `update_tirs()` vide par défaut dans `Extra`
-- [ ] **Seconde arme pour le joueur** : sous-classe de `Weapon` (tir en éventail,
-      laser, cadence différente)
-- [ ] **Points de vie des ennemis** : attribut `resistance`, le boss en nécessitant 3
-- [ ] Implémenter `EnnemiBoss`, aujourd'hui une classe vide
-- [ ] Rapport de conception (PDF, 5 pages) + diagramme de classes
+
+| Tâche | Qui | Fichiers touchés |
+| --- | --- | --- |
+| **Polymorphisme** : supprimer les `hasattr()` au profit d'un `update_tirs()` vide par défaut | L | `ennemi.py`, `ennemi_manager.py` |
+| **Points de vie des ennemis** : attribut `resistance`, décrémenté à la collision | L | `ennemi.py`, `physique.py` |
+| **Implémenter `EnnemiBoss`** (3 PV), aujourd'hui une classe vide | L | `ennemi.py`, `init.py` |
+| **Barre de vie des ennemis** au-dessus de chaque ennemi blessé | R | `frontend/`, `ennemi.py` |
 
 ### Priorité moyenne — séparation logique / affichage
-- [ ] Sortir les méthodes `afficher()` des classes métier vers `frontend/`
-- [ ] `backend/jeu.py` ne doit plus importer `frontend.affichage`
-- [ ] `Bullet.update()` : séparer déplacement et dessin
-- [ ] Sortir les sons de `backend/physique.py`
+
+| Tâche | Qui | Fichiers touchés |
+| --- | --- | --- |
+| Sortir les `afficher()` des classes métier vers `frontend/` | R | `frontend/affichage.py`, `classes/` |
+| `backend/jeu.py` ne doit plus importer `frontend.affichage` | R | `backend/jeu.py` |
+| `Bullet.update()` : séparer déplacement et dessin | R | `classes/arme.py` |
+| Sortir les sons de `backend/physique.py` | R | `physique.py`, `backend/jeu.py` |
 
 ### Priorité basse — matière du cours
-- [ ] `@property` pour la hitbox, calculée depuis `x` / `y`
-- [ ] Décorateur de cache pour le chargement des images
-- [ ] Décorateur `@chronometre` pour mesurer les fonctions lentes
-- [ ] `@dataclass` pour la configuration
+
+| Tâche | Qui | Fichiers touchés |
+| --- | --- | --- |
+| `@property` pour la hitbox, calculée depuis `x` / `y` | L | `classes/entite.py` |
+| Décorateur de cache pour le chargement des images | L | `backend/init.py` |
+| Décorateur `@chronometre` pour mesurer les fonctions lentes | R | `backend/`, remplace `test_fps.py` |
+| `@dataclass` pour la configuration | L | `config/config.py` |
 
 ### Menu et états
-- [ ] Classe `Game` avec états : menu, partie, game over
-- [ ] Bouton « Jouer », rejouer après un game over
-- [ ] Taille d'écran dynamique
 
-### Bonus
-- [ ] Barre de vie des ennemis
-- [ ] Bonus ramassables en jeu
-- [ ] Obstacles
-- [ ] Niveaux de difficulté
-- [ ] Sauvegarde des meilleurs scores
+| Tâche | Qui | Fichiers touchés |
+| --- | --- | --- |
+| Classe `Game` avec états : menu, partie, game over | R | nouveau `backend/game.py`, `main.py` |
+| Bouton « Jouer », rejouer après un game over | R | `frontend/` |
+| Taille d'écran dynamique | L | `config/config.py` |
+
+### Bonus — si le temps le permet
+
+| Tâche | Qui |
+| --- | --- |
+| Bonus ramassables en jeu | L |
+| Obstacles | R |
+| Niveaux de difficulté | L |
+| Sauvegarde des meilleurs scores | R |
+
+### Règles de travail
+
+- Un seul fichier modifié par personne à la fois : les conflits de fusion de la
+  semaine dernière venaient de `main.py` et `init.py` édités des deux côtés.
+- `git pull` avant de commencer, commit et push en fin de séance.
+- Chacun commite **son propre** travail : l'historique git fait partie de la note.
 
 ---
 
-## Répartition
+## Répartition du travail déjà réalisé
 
 ### Luka Parmentier
 - Fenêtre et affichage du joueur, déplacements
-- Réorganisation en classes et en modules, fichier d'initialisation
+- Réorganisation en classes, en modules et en packages (`backend`, `frontend`, `classes`, `config`)
+- Fichier d'initialisation, chargement unique des images
 - Affichage et déplacement des ennemis, apparition en boucle
 - Collisions balle / ennemi
+- Classes `Partie`, `Sons`, `Fond`, `Score`, `BarreDeVie`, `EnnemiManager`
+- Seconde arme : shurikens en courbe et changement d'arme
+- Indépendance au framerate (`dt` / `REFERENCE_FRAME`)
+- Documentation : rapport de conception, diagrammes, phases préparatoires, README
+- Nettoyage du dépôt et commentaires de section
 
 ### Roméo (rizuka04)
 - Tir et projectiles, centrage des deux balles, hitboxes indépendantes
@@ -101,6 +134,7 @@
 - Bruitages et musique de fond
 - `test_fps.py` pour mesurer les performances
 - Rangement des assets et `asset_paths.py`
+- Allègement de `main.py` et `init.py`, nouveaux types d'ennemis
 
 ---
 
@@ -126,5 +160,5 @@ Points sur lesquels l'IA a été sollicitée, à mentionner dans le compte rendu
 
 - [x] Phase prépa « structure et déroulement du jeu » → `doc/PP/structure_jeu.md`
 - [x] Phases prépa collision et score → `doc/PP/`
-- [ ] Justifier le choix de l'héritage multiple pour `Avion` et `Extra`
-- [ ] Justifier le découpage backend / frontend / classes / config
+- [x] Justifier le choix de l'héritage multiple pour `Avion` et `Extra` (rapport, point 3)
+- [x] Justifier le découpage backend / frontend / classes / config (rapport, point 3)

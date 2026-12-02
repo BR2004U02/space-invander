@@ -59,6 +59,11 @@ class Avion(Player, Entite):
         self.images = images
         Entite.__init__(self, x, y, images["normal"])
 
+        # Tir : l'avion garde lui-meme son arme et ses projectiles
+        self.type_arme = "double"   # cle du dict ARMES (classes/arme.py)
+        self.bullets = []           # projectiles en vol
+        self.last_shot = 0          # moment du dernier tir (ms)
+
     # --- Choisit l'image selon les vies et la direction ---
     def changer_image(self, vies, direction):
         if vies >= 3:

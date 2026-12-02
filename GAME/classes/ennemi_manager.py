@@ -45,10 +45,10 @@ class EnnemiManager:
     # --- Un projectile ennemi touche-t-il le joueur ? ---
     def verifier_collisions(self, joueur):
         for ennemi in self.ennemis:
-            if hasattr(ennemi, "weapon"):
-                for bullet in ennemi.weapon.bullets[:]:
+            if hasattr(ennemi, "bullets"):
+                for bullet in ennemi.bullets[:]:
                     if bullet.hitbox.colliderect(joueur.hitbox):
-                        ennemi.weapon.bullets.remove(bullet)
+                        ennemi.bullets.remove(bullet)
                         return True
 
         return False

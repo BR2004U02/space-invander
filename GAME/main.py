@@ -51,7 +51,7 @@ def main():
         partie.joueur.changer_image(partie.barre_vie.vies, direction)
 
         if tir:
-            partie.weapons.shoot_continuous(partie.joueur.x + 30, partie.joueur.y)
+            partie.tirer()
 
         ## ----------- MISE A JOUR ET AFFICHAGE -----------
         partie.update(dt)
