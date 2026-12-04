@@ -1,3 +1,4 @@
+![alt text](image.png)
 # Space Invaders
 
 Clone de Space Invaders développé en Python avec Pygame, dans le cadre du cours de
