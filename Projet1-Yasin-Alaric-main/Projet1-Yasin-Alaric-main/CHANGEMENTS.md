@@ -1,4 +1,4 @@
-PARTIE 2 DU PROJET -- LUCAS PARMENTIER | ROMEO CATALANO
+PARTIE 2 DU PROJET -- LUKA PARMENTIER | ROMEO CATALANO
 
 -> Romeo
 Modification 1 : Projectiles du "canon" rendus transpercants 
